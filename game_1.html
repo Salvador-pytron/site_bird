@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>🪶 Оторвать перья пернатому</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Comic Sans MS', Arial, sans-serif;
+            overflow: hidden;
+            background: #87CEEB;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #1a3a6a 0%, #4A90D9 30%, #87CEEB 55%, #b8e6f0 70%, #90d26d 85%, #5daa3c 100%);
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        /* ===== НЕБО: солнце и облака ===== */
+        .sky-decor {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            z-index: 1;
+            pointer-events: none;
+        }
+        .sun {
+            position: absolute;
+            top: 6%;
+            right: 8%;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #FFF9C4, #FFD54F 60%, #FFA000);
+            box-shadow: 0 0 60px rgba(255, 193, 7, 0.6);
+            animation: sunPulse 4s ease-in-out infinite;
+        }
+        @keyframes sunPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.85);
+            border-radius: 50px;
+        }
+        .cloud::before, .cloud::after {
+            content: '';
+            position: absolute;
+            background: inherit;
+            border-radius: 50%;
+        }
+        .cloud1 { width: 120px; height: 40px; top: 10%; left: -160px; animation: driftRight 42s linear infinite; }
+        .cloud1::before { width: 60px; height: 60px; top: -25px; left: 15px; }
+        .cloud1::after { width: 50px; height: 50px; top: -18px; left: 55px; }
+        .cloud2 { width: 90px; height: 32px; top: 22%; left: -130px; animation: driftRight 58s linear infinite; animation-delay: -12s; }
+        .cloud2::before { width: 45px; height: 45px; top: -18px; left: 10px; }
+        .cloud2::after { width: 40px; height: 40px; top: -14px; left: 40px; }
+        .cloud3 { width: 100px; height: 34px; top: 4%; left: -150px; animation: driftRight 66s linear infinite; animation-delay: -30s; }
+        .cloud3::before { width: 50px; height: 50px; top: -20px; left: 12px; }
+        .cloud3::after { width: 42px; height: 42px; top: -15px; left: 45px; }
+        @keyframes driftRight {
+            from { transform: translateX(0); }
+            to { transform: translateX(calc(100vw + 300px)); }
+        }
+
+        /* ===== UI ===== */
+        #ui {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 100;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        #ui > * {
+            pointer-events: auto;
+        }
+
+        .panel {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            padding: 10px 16px;
+            border-radius: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #score {
+            font-size: 24px;
+            color: #FFD700;
+            font-weight: bold;
+        }
+        #score span { color: white; }
+
+        #combo {
+            font-size: 14px;
+            color: #FF6B6B;
+            font-weight: bold;
+        }
+        #combo .combo-count { color: #FFD700; font-size: 20px; }
+
+        #progress-text {
+            font-size: 13px;
+            color: #87CEEB;
+            font-weight: bold;
+        }
+        #progress-text span { color: #FFD700; }
+
+        #progress-bar-bg {
+            width: 120px;
+            height: 8px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 10px;
+            margin-top: 4px;
+            overflow: hidden;
+        }
+        #progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #FF6B6B, #FFD700, #4CAF50);
+            width: 0%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        #sound-toggle {
+            cursor: pointer;
+            font-size: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            transition: transform 0.15s ease;
+        }
+        #sound-toggle:active { transform: scale(0.88); }
+
+        /* ===== ПТИЦЫ ===== */
+        .bird-container {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            transition: opacity 1s ease, filter 1s ease;
+        }
+
+        .bird-container.idle-bob {
+            animation: idleBob 2.6s ease-in-out infinite;
+        }
+        @keyframes idleBob {
+            0%, 100% { transform: translate(-50%, -50%) translateY(0) rotate(0deg); }
+            50% { transform: translate(-50%, -50%) translateY(-6px) rotate(-1.5deg); }
+        }
+
+        .bird-body {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid rgba(255,255,255,0.15);
+            box-shadow: inset 0 -25px 40px rgba(0,0,0,0.25), 0 8px 30px rgba(0,0,0,0.3);
+        }
+
+        /* крылья */
+        .bird-body::before, .bird-body::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 34%;
+            height: 48%;
+            background: rgba(0,0,0,0.18);
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            transform-origin: top center;
+        }
+        .bird-body::before { left: -8%; transform: translateY(-15%) rotate(-15deg); }
+        .bird-body::after  { right: -8%; transform: translateY(-15%) rotate(15deg) scaleX(-1); }
+
+        .bird-container.flap .bird-body::before { animation: wingFlapL 0.35s ease; }
+        .bird-container.flap .bird-body::after  { animation: wingFlapR 0.35s ease; }
+        @keyframes wingFlapL {
+            0%, 100% { transform: translateY(-15%) rotate(-15deg); }
+            50% { transform: translateY(-25%) rotate(-55deg); }
+        }
+        @keyframes wingFlapR {
+            0%, 100% { transform: translateY(-15%) rotate(15deg) scaleX(-1); }
+            50% { transform: translateY(-25%) rotate(55deg) scaleX(-1); }
+        }
+
+        .bird-feet {
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 16px;
+            z-index: 0;
+        }
+        .bird-feet .foot {
+            width: 8px;
+            height: 14px;
+            background: #FF8C00;
+            border-radius: 0 0 5px 5px;
+        }
+
+        .bird-eyes {
+            position: absolute;
+            top: 22px;
+            display: flex;
+            gap: 18px;
+            z-index: 2;
+        }
+        .bird-eye {
+            width: 16px;
+            height: 16px;
+            background: white;
+            border-radius: 50%;
+            position: relative;
+        }
+        .bird-eye::after {
+            content: '';
+            width: 9px;
+            height: 9px;
+            background: #1a1a2e;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 2px;
+            right: 2px;
+        }
+
+        .bird-beak {
+            position: absolute;
+            bottom: 18px;
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-top: 20px solid #FF8C00;
+            z-index: 1;
+        }
+
+        .bird-name {
+            position: absolute;
+            bottom: -28px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 11px;
+            background: rgba(0,0,0,0.7);
+            padding: 2px 12px;
+            border-radius: 20px;
+            white-space: nowrap;
+            font-weight: bold;
+        }
+
+        .bird-container.plucked-all {
+            opacity: 0.35;
+            filter: grayscale(0.6);
+            animation: none !important;
+            transform: translate(-50%, -50%) scale(0.62) rotate(-10deg);
+            transition: opacity 1s ease, filter 1s ease, transform 1s ease;
+            pointer-events: none;
+        }
+
+        .bird-container.angry {
+            animation: angryShake 0.3s ease-in-out 3;
+        }
+        @keyframes angryShake {
+            0%, 100% { transform: translate(-50%, -50%) translateX(0); }
+            25% { transform: translate(-50%, -50%) translateX(-8px) rotate(-3deg); }
+            75% { transform: translate(-50%, -50%) translateX(8px) rotate(3deg); }
+        }
+
+        /* ===== ПЕРЬЯ ===== */
+        .feather {
+            position: absolute;
+            z-index: 6;
+            cursor: grab;
+            pointer-events: auto;
+            width: 34px;
+            height: 76px;
+            transform-origin: center bottom;
+        }
+
+        .feather:active {
+            cursor: grabbing;
+            z-index: 50;
+        }
+
+        .feather.dragging {
+            z-index: 50;
+            filter: drop-shadow(0 15px 40px rgba(255, 215, 0, 0.6));
+            transform: scale(1.2);
+        }
+
+        .feather.plucked {
+            pointer-events: none !important;
+        }
+
+        .feather.flying {
+            transition: transform 0.55s cubic-bezier(.2,.7,.4,1), opacity 0.55s ease 0.15s;
+            opacity: 0;
+        }
+
+        .feather-vane,
+        .feather-shaft,
+        .feather-tip {
+            pointer-events: none;
+        }
+
+        .feather-vane {
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 28px;
+            height: 60px;
+            border-radius: 50% 50% 0 0 / 70% 70% 0 0;
+            border: 2px solid rgba(255,255,255,0.1);
+            box-shadow: inset -3px 0 12px rgba(0,0,0,0.15);
+        }
+
+        .feather-shaft {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3px;
+            height: 100%;
+            background: rgba(0,0,0,0.2);
+            border-radius: 2px;
+        }
+
+        .feather-tip {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 5px;
+            height: 6px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 50%;
+        }
+
+        .feather.special .feather-vane {
+            border: 3px solid #FFD700;
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+            animation: featherGlow 1s ease-in-out infinite alternate;
+        }
+        @keyframes featherGlow {
+            0% { filter: brightness(1); }
+            100% { filter: brightness(1.3) drop-shadow(0 0 20px rgba(255,215,0,0.3)); }
+        }
+
+        /* ===== ЭФФЕКТЫ ===== */
+        .particle {
+            position: absolute;
+            z-index: 50;
+            pointer-events: none;
+            border-radius: 50%;
+            animation: particleFly 0.8s ease-out forwards;
+        }
+        @keyframes particleFly {
+            0% { opacity: 1; transform: translate(0,0) scale(1); }
+            100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0) rotate(720deg); }
+        }
+
+        .float-text {
+            position: absolute;
+            z-index: 60;
+            pointer-events: none;
+            font-size: 32px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 30px rgba(255,215,0,0.6), 0 4px 20px rgba(0,0,0,0.5);
+            animation: floatUp 1s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(0.5); }
+            100% { opacity: 0; transform: translateY(-120px) scale(1.5); }
+        }
+
+        .combo-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 200;
+            font-size: 50px;
+            font-weight: bold;
+            color: #FF6B6B;
+            text-shadow: 0 0 40px rgba(255,100,100,0.6);
+            animation: comboBoom 0.8s ease-out forwards;
+            pointer-events: none;
+        }
+        @keyframes comboBoom {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.1); }
+            30% { opacity: 1; transform: translate(-50%, -50%) scale(1.5); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2) translateY(-80px); }
+        }
+
+        /* ===== ПОБЕДА ===== */
+        #win-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(10px);
+        }
+        #win-panel.show { display: flex; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        #win-content {
+            background: linear-gradient(145deg, #1a1a2e, #16213e);
+            border: 3px solid #FFD700;
+            border-radius: 30px;
+            padding: 40px 50px;
+            text-align: center;
+            box-shadow: 0 0 100px rgba(255,215,0,0.2);
+            max-width: 450px;
+            animation: bounceIn 0.7s ease;
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.2) rotate(-10deg); opacity: 0; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        #win-content h1 { font-size: 40px; color: #FFD700; margin: 5px 0; }
+        #win-content p { font-size: 16px; color: #aaa; margin: 6px 0; }
+        #win-stars { font-size: 34px; margin: 10px 0; letter-spacing: 4px; }
+        #win-content .final-score {
+            font-size: 24px;
+            color: white;
+            background: rgba(255,215,0,0.1);
+            padding: 10px 20px;
+            border-radius: 16px;
+            border: 1px solid rgba(255,215,0,0.2);
+            margin: 14px 0 20px 0;
+            display: inline-block;
+        }
+        #win-content .final-score span { color: #FFD700; font-size: 28px; }
+
+        #restart-btn {
+            background: linear-gradient(135deg, #FFD700, #F9A825);
+            border: none;
+            padding: 14px 40px;
+            font-size: 22px;
+            font-weight: bold;
+            color: #1a1a2e;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: 'Comic Sans MS', Arial, sans-serif;
+        }
+        #restart-btn:hover { transform: scale(1.05); }
+
+        .confetti-piece {
+            position: fixed;
+            z-index: 1001;
+            pointer-events: none;
+            animation: confettiFall linear forwards;
+        }
+        @keyframes confettiFall {
+            0% { opacity: 1; transform: translateY(-100px) rotate(0deg); }
+            100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div class="sky-decor">
+        <div class="sun"></div>
+        <div class="cloud cloud1"></div>
+        <div class="cloud cloud2"></div>
+        <div class="cloud cloud3"></div>
+    </div>
+</div>
+
+<div id="ui">
+    <div class="panel">
+        <div id="score">🪶 <span id="score-value">0</span></div>
+        <div id="combo">🔥 Комбо: <span class="combo-count" id="combo-value">0</span>x</div>
+    </div>
+    <div class="panel" id="sound-toggle" title="Звук">🔊</div>
+    <div class="panel">
+        <div id="progress-text">📊 Прогресс: <span id="progress-value">0</span>%</div>
+        <div id="progress-bar-bg"><div id="progress-bar"></div></div>
+    </div>
+</div>
+
+<div id="win-panel">
+    <div id="win-content">
+        <span style="font-size:70px;">🏆</span>
+        <h1>🎊 ПОБЕДА! 🎊</h1>
+        <p>Ты вырвал все перья!</p>
+        <div id="win-stars">⭐⭐⭐</div>
+        <p id="win-rating">Мастер щипков!</p>
+        <p>⏱ Время: <span id="final-time">0</span> сек</p>
+        <div class="final-score">🪶 Очки: <span id="final-score">0</span></div>
+        <button id="restart-btn">🔄 Играть снова</button>
+    </div>
+</div>
+
+<script>
+// ============================================================
+// 1. ЗВУКИ (у каждой птицы свой характерный крик)
+// ============================================================
+class SoundSystem {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        try {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch(e) {}
+    }
+    enable() {
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    }
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+    play(type) {
+        if (!this.ctx || this.muted) return;
+        try {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            const now = this.ctx.currentTime;
+            if (type === 'grab') {
+                const o = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                o.connect(g); g.connect(this.ctx.destination);
+                o.type = 'sine';
+                o.frequency.setValueAtTime(600, now);
+                o.frequency.exponentialRampToValueAtTime(400, now + 0.04);
+                g.gain.setValueAtTime(0.1, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+                o.start(now); o.stop(now + 0.04);
+            } else if (type === 'pluck') {
+                const o = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                o.connect(g); g.connect(this.ctx.destination);
+                o.type = 'sine';
+                o.frequency.setValueAtTime(800, now);
+                o.frequency.exponentialRampToValueAtTime(1400, now + 0.06);
+                g.gain.setValueAtTime(0.2, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                o.start(now); o.stop(now + 0.12);
+            } else if (type === 'special') {
+                [523, 659, 784, 1047].forEach((f, i) => {
+                    const o = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(f, now + i * 0.08);
+                    g.gain.setValueAtTime(0.12, now + i * 0.08);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.18);
+                    o.start(now + i * 0.08);
+                    o.stop(now + i * 0.08 + 0.18);
+                });
+            } else if (type === 'combo') {
+                [523, 659, 784].forEach((f, i) => {
+                    const o = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(f, now + i * 0.06);
+                    g.gain.setValueAtTime(0.15, now + i * 0.06);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.12);
+                    o.start(now + i * 0.06);
+                    o.stop(now + i * 0.06 + 0.12);
+                });
+            } else if (type === 'victory') {
+                [523, 523, 523, 659, 784, 659, 784].forEach((f, i) => {
+                    const o = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(f, now + i * 0.1);
+                    g.gain.setValueAtTime(0.15, now + i * 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.18);
+                    o.start(now + i * 0.1);
+                    o.stop(now + i * 0.1 + 0.18);
+                });
+            }
+        } catch(e) {}
+    }
+    // Характерный крик каждой птицы. big=true — громче/дольше (когда птица ощипана полностью)
+    playBirdCall(birdId, big) {
+        if (!this.ctx || this.muted) return;
+        try {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            const now = this.ctx.currentTime;
+            const vol = big ? 0.22 : 0.09;
+
+            if (birdId === 'raven') {
+                const notes = big ? [180, 150, 180, 150] : [180, 150];
+                notes.forEach((f, i) => {
+                    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.type = 'sawtooth';
+                    const t = now + i * 0.15;
+                    o.frequency.setValueAtTime(f, t);
+                    o.frequency.exponentialRampToValueAtTime(f * 0.65, t + 0.1);
+                    g.gain.setValueAtTime(vol, t);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+                    o.start(t); o.stop(t + 0.13);
+                });
+            } else if (birdId === 'owl') {
+                const notes = big ? [420, 330, 420, 330] : [420, 330];
+                notes.forEach((f, i) => {
+                    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.type = 'sine';
+                    const t = now + i * 0.3;
+                    o.frequency.setValueAtTime(f, t);
+                    g.gain.setValueAtTime(0.0001, t);
+                    g.gain.linearRampToValueAtTime(vol, t + 0.06);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+                    o.start(t); o.stop(t + 0.26);
+                });
+            } else if (birdId === 'penguin') {
+                const count = big ? 4 : 2;
+                for (let i = 0; i < count; i++) {
+                    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.type = 'square';
+                    const t = now + i * 0.1;
+                    o.frequency.setValueAtTime(230, t);
+                    o.frequency.exponentialRampToValueAtTime(150, t + 0.06);
+                    g.gain.setValueAtTime(vol * 0.8, t);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+                    o.start(t); o.stop(t + 0.07);
+                }
+            } else if (birdId === 'rooster') {
+                const notes = [523, 659, 784, 880, 700];
+                const dur = big ? 0.14 : 0.09;
+                notes.forEach((f, i) => {
+                    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.type = 'triangle';
+                    const t = now + i * dur;
+                    o.frequency.setValueAtTime(f, t);
+                    g.gain.setValueAtTime(vol, t);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.9);
+                    o.start(t); o.stop(t + dur * 0.9);
+                });
+            } else if (birdId === 'parrot') {
+                const count = big ? 3 : 1;
+                for (let i = 0; i < count; i++) {
+                    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                    o.connect(g); g.connect(this.ctx.destination);
+                    o.type = 'sawtooth';
+                    const t = now + i * 0.16;
+                    o.frequency.setValueAtTime(900, t);
+                    o.frequency.linearRampToValueAtTime(1500, t + 0.05);
+                    o.frequency.linearRampToValueAtTime(700, t + 0.12);
+                    g.gain.setValueAtTime(vol * 0.75, t);
+                    g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+                    o.start(t); o.stop(t + 0.13);
+                }
+            } else if (birdId === 'ostrich') {
+                const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+                o.connect(g); g.connect(this.ctx.destination);
+                o.type = 'sine';
+                o.frequency.setValueAtTime(big ? 95 : 70, now);
+                g.gain.setValueAtTime(vol, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + (big ? 0.5 : 0.3));
+                o.start(now); o.stop(now + (big ? 0.5 : 0.3));
+            }
+        } catch(e) {}
+    }
+}
+
+// ============================================================
+// 2. КОНФИГ
+// ============================================================
+const BIRD_CONFIG = [
+    { id: 'raven', name: 'Ворон', color: '#1a1a2e', featherColor: '#2d2d44', light: '#4a4a6a', x: 10, y: 15, size: 90 },
+    { id: 'owl', name: 'Сова', color: '#8B5A2B', featherColor: '#A67B5B', light: '#D4A574', x: 25, y: 8, size: 95 },
+    { id: 'penguin', name: 'Пингвин', color: '#1a1a3a', featherColor: '#2a2a4a', light: '#4a4a6a', x: 42, y: 20, size: 85 },
+    { id: 'rooster', name: 'Петух', color: '#CC2200', featherColor: '#FF4500', light: '#FF6B4A', x: 58, y: 10, size: 90 },
+    { id: 'parrot', name: 'Попугай', color: '#228B22', featherColor: '#FFD700', light: '#FFEB3B', x: 73, y: 18, size: 85 },
+    { id: 'ostrich', name: 'Страус', color: '#4a3728', featherColor: '#6B5344', light: '#9B7B64', x: 88, y: 12, size: 100 }
+];
+
+const FEATHERS_PER_BIRD = 8;
+const PLUCK_DIST = 60;
+const SCORE_PER_FEATHER = 10;
+const SCORE_SPECIAL = 25;
+const FAN_SPREAD = 150;   // общий угол веера перьев, градусы
+const FAN_CENTER = -90;   // веер открывается вверх-назад от птицы
+
+// ============================================================
+// 3. СОСТОЯНИЕ
+// ============================================================
+const state = {
+    score: 0,
+    combo: 0,
+    total: 0,
+    plucked: 0,
+    birds: [],
+    feathers: [],
+    gameOver: false,
+    startTime: 0
+};
+
+let sound = new SoundSystem();
+
+// ============================================================
+// 4. СОЗДАНИЕ ИГРЫ
+// ============================================================
+function createGame() {
+    const container = document.getElementById('game-container');
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    state.startTime = Date.now();
+
+    BIRD_CONFIG.forEach((birdData) => {
+        // ПТИЦА
+        const bird = document.createElement('div');
+        bird.className = 'bird-container idle-bob';
+        bird.dataset.birdId = birdData.id;
+        const bx = (birdData.x / 100) * w;
+        const by = (birdData.y / 100) * h;
+        bird.style.left = bx + 'px';
+        bird.style.top = by + 'px';
+
+        const body = document.createElement('div');
+        body.className = 'bird-body';
+        body.style.background = `radial-gradient(ellipse at 35% 30%, ${birdData.light}, ${birdData.color})`;
+        body.style.width = birdData.size + 'px';
+        body.style.height = birdData.size + 'px';
+
+        const eyes = document.createElement('div');
+        eyes.className = 'bird-eyes';
+        for (let i = 0; i < 2; i++) {
+            const e = document.createElement('div');
+            e.className = 'bird-eye';
+            eyes.appendChild(e);
+        }
+        body.appendChild(eyes);
+
+        const beak = document.createElement('div');
+        beak.className = 'bird-beak';
+        body.appendChild(beak);
+
+        const name = document.createElement('div');
+        name.className = 'bird-name';
+        name.textContent = birdData.name;
+        body.appendChild(name);
+
+        const feet = document.createElement('div');
+        feet.className = 'bird-feet';
+        feet.innerHTML = '<div class="foot"></div><div class="foot"></div>';
+        body.appendChild(feet);
+
+        bird.appendChild(body);
+        container.appendChild(bird);
+
+        // ПЕРЬЯ — ровный симметричный веер, без случайного разброса
+        const specialIndices = [];
+        for (let i = 0; i < 2; i++) {
+            let sIdx;
+            do { sIdx = Math.floor(Math.random() * FEATHERS_PER_BIRD); }
+            while (specialIndices.includes(sIdx));
+            specialIndices.push(sIdx);
+        }
+
+        const birdFeathers = [];
+        const step = FEATHERS_PER_BIRD > 1 ? FAN_SPREAD / (FEATHERS_PER_BIRD - 1) : 0;
+        const startDeg = FAN_CENTER - FAN_SPREAD / 2;
+        const radius = birdData.size * 0.58;
+
+        for (let i = 0; i < FEATHERS_PER_BIRD; i++) {
+            const angleDeg = startDeg + i * step;
+            const angle = angleDeg * Math.PI / 180;
+            const isSpecial = specialIndices.includes(i);
+
+            const feather = document.createElement('div');
+            feather.className = 'feather';
+            if (isSpecial) feather.classList.add('special');
+            feather.dataset.birdId = birdData.id;
+            feather.dataset.index = i;
+            feather.dataset.plucked = 'false';
+
+            const fx = bx + Math.cos(angle) * radius;
+            const fy = by + Math.sin(angle) * radius;
+            feather.style.left = fx + 'px';
+            feather.style.top = fy + 'px';
+            feather.style.transform = `translate(-50%, -50%) rotate(${angleDeg + 90}deg)`;
+
+            const vane = document.createElement('div');
+            vane.className = 'feather-vane';
+            const fc = isSpecial ? '#FFD700' : birdData.featherColor;
+            vane.style.background = `linear-gradient(to right, ${fc}, ${birdData.light})`;
+            feather.appendChild(vane);
+
+            const shaft = document.createElement('div');
+            shaft.className = 'feather-shaft';
+            feather.appendChild(shaft);
+
+            const tip = document.createElement('div');
+            tip.className = 'feather-tip';
+            if (isSpecial) {
+                tip.style.background = '#FFD700';
+                tip.style.boxShadow = '0 0 20px rgba(255,215,0,0.6)';
+            }
+            feather.appendChild(tip);
+
+            container.appendChild(feather);
+
+            const featherData = {
+                element: feather,
+                birdId: birdData.id,
+                index: i,
+                isSpecial: isSpecial,
+                angleDeg: angleDeg,
+                startX: fx,
+                startY: fy
+            };
+            birdFeathers.push(featherData);
+            state.feathers.push(featherData);
+            state.total++;
+        }
+
+        state.birds.push({
+            id: birdData.id,
+            element: bird,
+            count: FEATHERS_PER_BIRD,
+            plucked: 0,
+            data: birdData,
+            feathers: birdFeathers
+        });
+    });
+
+    updateUI();
+}
+
+// ============================================================
+// 5. ПЕРЕТАСКИВАНИЕ (обработчики вешаются один раз, см. раздел 10)
+// ============================================================
+function setupDrag() {
+    let drag = null;
+
+    function getFeather(x, y) {
+        const el = document.elementFromPoint(x, y);
+        if (!el) return null;
+        const feather = el.closest ? el.closest('.feather') : null;
+        if (feather && feather.dataset.plucked === 'false') {
+            return feather;
+        }
+        return null;
+    }
+
+    // МЫШЬ
+    document.addEventListener('mousedown', (e) => {
+        const f = getFeather(e.clientX, e.clientY);
+        if (!f || state.gameOver) return;
+        sound.enable();
+
+        const rect = f.getBoundingClientRect();
+        drag = {
+            el: f,
+            ox: e.clientX - rect.left,
+            oy: e.clientY - rect.top,
+            sx: parseFloat(f.style.left),
+            sy: parseFloat(f.style.top),
+            cx: e.clientX,
+            cy: e.clientY
+        };
+        f.classList.add('dragging');
+        f.style.zIndex = 50;
+        e.preventDefault();
+        sound.play('grab');
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!drag) return;
+        drag.el.style.left = (e.clientX - drag.ox) + 'px';
+        drag.el.style.top = (e.clientY - drag.oy) + 'px';
+    });
+
+    document.addEventListener('mouseup', (e) => {
+        if (!drag) return;
+        const f = drag.el;
+        f.classList.remove('dragging');
+        f.style.zIndex = 6;
+
+        const dx = e.clientX - drag.cx;
+        const dy = e.clientY - drag.cy;
+        if (Math.sqrt(dx*dx + dy*dy) > PLUCK_DIST) {
+            pluckFeather(f, dx, dy);
+        } else {
+            f.style.left = drag.sx + 'px';
+            f.style.top = drag.sy + 'px';
+        }
+        drag = null;
+    });
+
+    // ТАЧ
+    let touchDrag = null;
+
+    document.addEventListener('touchstart', (e) => {
+        const t = e.touches[0];
+        const f = getFeather(t.clientX, t.clientY);
+        if (!f || state.gameOver) return;
+        sound.enable();
+
+        const rect = f.getBoundingClientRect();
+        touchDrag = {
+            el: f,
+            ox: t.clientX - rect.left,
+            oy: t.clientY - rect.top,
+            sx: parseFloat(f.style.left),
+            sy: parseFloat(f.style.top),
+            cx: t.clientX,
+            cy: t.clientY
+        };
+        f.classList.add('dragging');
+        f.style.zIndex = 50;
+        e.preventDefault();
+        sound.play('grab');
+    }, { passive: false });
+
+    document.addEventListener('touchmove', (e) => {
+        if (!touchDrag) return;
+        const t = e.touches[0];
+        touchDrag.el.style.left = (t.clientX - touchDrag.ox) + 'px';
+        touchDrag.el.style.top = (t.clientY - touchDrag.oy) + 'px';
+        e.preventDefault();
+    }, { passive: false });
+
+    document.addEventListener('touchend', (e) => {
+        if (!touchDrag) return;
+        const f = touchDrag.el;
+        f.classList.remove('dragging');
+        f.style.zIndex = 6;
+
+        const t = e.changedTouches[0];
+        const dx = t.clientX - touchDrag.cx;
+        const dy = t.clientY - touchDrag.cy;
+        if (Math.sqrt(dx*dx + dy*dy) > PLUCK_DIST) {
+            pluckFeather(f, dx, dy);
+        } else {
+            f.style.left = touchDrag.sx + 'px';
+            f.style.top = touchDrag.sy + 'px';
+        }
+        touchDrag = null;
+    });
+}
+
+// ============================================================
+// 6. ОТРЫВ
+// ============================================================
+function pluckFeather(f, dragDx, dragDy) {
+    if (f.dataset.plucked === 'true' || state.gameOver) return;
+
+    const birdId = f.dataset.birdId;
+    const isSpecial = f.classList.contains('special');
+
+    f.dataset.plucked = 'true';
+
+    const points = isSpecial ? SCORE_SPECIAL : SCORE_PER_FEATHER;
+    state.score += points;
+    state.combo++;
+    state.plucked++;
+
+    // Перо улетает в направлении броска, вращаясь
+    const flyX = (dragDx || 0) * 2.2 + (Math.random() - 0.5) * 60;
+    const flyY = (dragDy || 0) * 2.2 + 220;
+    const spin = 360 + Math.random() * 360;
+    f.classList.add('flying');
+    requestAnimationFrame(() => {
+        f.style.transform = `translate(calc(-50% + ${flyX}px), calc(-50% + ${flyY}px)) rotate(${spin}deg)`;
+    });
+    setTimeout(() => f.classList.add('plucked'), 600);
+
+    // Эффекты
+    const rect = f.getBoundingClientRect();
+    const cx = rect.left + rect.width/2;
+    const cy = rect.top + rect.height/2;
+
+    const colors = ['#FFD700','#FF6B6B','#4CAF50','#FF8C00','#FF69B4','#00CED1'];
+    for (let i = 0; i < 12; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        const s = 4 + Math.random() * 12;
+        p.style.width = s + 'px';
+        p.style.height = s + 'px';
+        p.style.background = colors[Math.floor(Math.random() * colors.length)];
+        p.style.left = (cx + (Math.random()-0.5)*8) + 'px';
+        p.style.top = (cy + (Math.random()-0.5)*8) + 'px';
+        const a = Math.random() * 2 * Math.PI;
+        const d = 40 + Math.random() * 120;
+        p.style.setProperty('--tx', Math.cos(a) * d + 'px');
+        p.style.setProperty('--ty', Math.sin(a) * d - 60 + 'px');
+        p.style.animationDuration = 0.5 + Math.random() * 0.5 + 's';
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 1200);
+    }
+
+    const txt = document.createElement('div');
+    txt.className = 'float-text';
+    txt.textContent = `+${points}${isSpecial ? ' ⭐' : ''}`;
+    txt.style.left = (cx - 20) + 'px';
+    txt.style.top = (cy - 10) + 'px';
+    document.body.appendChild(txt);
+    setTimeout(() => txt.remove(), 1100);
+
+    // Звуки: щипок + характерный крик птицы
+    sound.play(isSpecial ? 'special' : 'pluck');
+    sound.playBirdCall(birdId, false);
+
+    if (state.combo % 3 === 0 && state.combo > 0) {
+        const popup = document.createElement('div');
+        popup.className = 'combo-popup';
+        const msgs = ['🔥 КОМБО!', '⚡ СУПЕР!', '💥 МЕГА!', '🌟 ЛЕГЕНДАРНО!'];
+        const idx = Math.min(Math.floor(state.combo / 3) - 1, msgs.length - 1);
+        popup.textContent = `${msgs[Math.max(0, idx)]} x${state.combo}!`;
+        document.body.appendChild(popup);
+        setTimeout(() => popup.remove(), 900);
+        sound.play('combo');
+    }
+
+    // Птица машет крыльями от щипка
+    const bird = state.birds.find(b => b.id === birdId);
+    if (bird) {
+        bird.element.classList.add('flap');
+        setTimeout(() => bird.element.classList.remove('flap'), 400);
+
+        bird.plucked++;
+        if (bird.plucked >= bird.count) {
+            bird.element.classList.remove('idle-bob');
+            bird.element.classList.add('plucked-all');
+            bird.element.classList.add('angry');
+            sound.playBirdCall(birdId, true);
+            setTimeout(() => bird.element.classList.remove('angry'), 1000);
+
+            const br = bird.element.getBoundingClientRect();
+            for (let i = 0; i < 8; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.width = (5 + Math.random() * 8) + 'px';
+                p.style.height = (5 + Math.random() * 8) + 'px';
+                p.style.background = '#FF4444';
+                p.style.borderRadius = '50%';
+                p.style.boxShadow = '0 0 20px rgba(255,68,68,0.5)';
+                p.style.left = (br.left + br.width/2) + 'px';
+                p.style.top = (br.top + br.height/2) + 'px';
+                const a = (i / 8) * 2 * Math.PI;
+                const d = 40 + Math.random() * 60;
+                p.style.setProperty('--tx', Math.cos(a) * d + 'px');
+                p.style.setProperty('--ty', Math.sin(a) * d - 50 + 'px');
+                p.style.animationDuration = 0.6 + Math.random() * 0.4 + 's';
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 1200);
+            }
+        }
+    }
+
+    updateUI();
+
+    if (state.plucked >= state.total) {
+        winGame();
+    }
+}
+
+// ============================================================
+// 7. ПОБЕДА
+// ============================================================
+function winGame() {
+    state.gameOver = true;
+    const elapsedSec = (Date.now() - state.startTime) / 1000;
+    const perFeather = elapsedSec / state.total;
+
+    let stars, rating;
+    if (perFeather < 1.1) { stars = 3; rating = 'Молниеносные лапки! 🐆'; }
+    else if (perFeather < 1.9) { stars = 2; rating = 'Ловкие руки! 👍'; }
+    else { stars = 1; rating = 'Все перья твои! 🪶'; }
+
+    document.getElementById('win-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+    document.getElementById('win-rating').textContent = rating;
+    document.getElementById('final-time').textContent = elapsedSec.toFixed(1);
+    document.getElementById('final-score').textContent = state.score;
+    document.getElementById('win-panel').classList.add('show');
+    sound.play('victory');
+
+    for (let i = 0; i < 30; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti-piece';
+        el.style.width = (6 + Math.random() * 14) + 'px';
+        el.style.height = (6 + Math.random() * 14) + 'px';
+        el.style.background = ['#FF6B6B','#FFD700','#4CAF50','#FF8C00','#FF69B4','#00CED1'][Math.floor(Math.random()*6)];
+        el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        el.style.left = (Math.random() * 100) + 'vw';
+        el.style.top = '-20px';
+        el.style.animationDuration = (2 + Math.random() * 3) + 's';
+        el.style.animationDelay = (Math.random() * 2) + 's';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 5000);
+    }
+}
+
+// ============================================================
+// 8. UI
+// ============================================================
+function updateUI() {
+    document.getElementById('score-value').textContent = state.score;
+    document.getElementById('combo-value').textContent = state.combo;
+    const pct = state.total > 0 ? Math.round((state.plucked / state.total) * 100) : 0;
+    document.getElementById('progress-value').textContent = pct;
+    document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+// ============================================================
+// 9. ПЕРЕЗАПУСК
+// ============================================================
+function restart() {
+    document.querySelectorAll('.bird-container, .feather, .particle, .float-text, .combo-popup, .confetti-piece')
+        .forEach(el => el.remove());
+
+    state.score = 0;
+    state.combo = 0;
+    state.total = 0;
+    state.plucked = 0;
+    state.birds = [];
+    state.feathers = [];
+    state.gameOver = false;
+
+    document.getElementById('win-panel').classList.remove('show');
+
+    createGame();
+}
+
+// ============================================================
+// 10. ЗАПУСК
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+    createGame();
+    setupDrag(); // вызывается один раз — без дублей обработчиков после рестарта
+
+    document.getElementById('restart-btn').addEventListener('click', restart);
+
+    const soundBtn = document.getElementById('sound-toggle');
+    soundBtn.addEventListener('click', () => {
+        const muted = sound.toggleMute();
+        soundBtn.textContent = muted ? '🔇' : '🔊';
+    });
+
+    document.addEventListener('click', () => sound.enable());
+    document.addEventListener('touchstart', () => sound.enable());
+
+    console.log('🪶 Игра запущена! Всего перьев:', state.total);
+});
+</script>
+</body>
+</html>
